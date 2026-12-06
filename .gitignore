@@ -18,3 +18,4 @@ wiki/graphify-out/
 .work-log/.graphify-hint-seen
 .work-log/.wiki-dirty
 .work-log/.graphify-fail-count
+.work-log/time-injections.log

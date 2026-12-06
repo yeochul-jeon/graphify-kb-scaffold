@@ -7,6 +7,13 @@
 #   ALLOW_WIKI_EDIT=1 ALLOW_WIKI_EDIT_REASON="<왜 우회하는가>" git commit -m "..."
 # 사유는 의무다 (.claude/rules/wiki-concepts.md §연동 의무).
 
+# 시각 근거 가드 (원장 A69) — 원장 «갱신:»·계획서 «작성:» 줄에 새로 들어간 시각이
+# 시각 주입 훅의 기록(.work-log/time-injections.log)에 있는지 대조한다. wiki guard 의
+# 조기 종료(exit 0)보다 앞에 둔다. 우회: ALLOW_UNGROUNDED_TIME=1 ALLOW_UNGROUNDED_TIME_REASON="<사유>"
+if [ -f scripts/check-timestamps.py ]; then
+  python3 scripts/check-timestamps.py --staged || exit 1
+fi
+
 # 우회 플래그 확인
 if [ "${ALLOW_WIKI_EDIT}" = "1" ]; then
   echo "[wiki guard] bypassed: ${ALLOW_WIKI_EDIT_REASON:-no reason provided}"

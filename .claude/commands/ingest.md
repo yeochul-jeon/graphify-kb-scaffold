@@ -118,8 +118,8 @@ awk '/^---$/{n++;next} n>=2{print FNR": "$(0)}' raw/youtube-<id>.md | grep -iE "
 
 **처리 순서 (우선순위):**
 
-1. `scripts/ingest-fetch.sh "<URL>"` 실행 (Jina AI Reader 1차 시도 → 실패 시 raw HTML로 자동 폴백)
-2. **종료 코드 0** (성공): stdout이 본문. stderr 첫 줄의 `tier=` 표기로 어느 티어가 성공했는지 확인
+1. `scripts/ingest-fetch.sh "<URL>"` 실행 (Jina AI Reader 1차 시도 → 실패 시 raw HTML로 자동 폴백. jina 가 첫 `Markdown Content:` 줄 앞 머리에 4xx·5xx 오류 Warning 이나 CAPTCHA Warning 을 붙이면 실패로 봄)
+2. **종료 코드 0** (성공): stdout이 본문. stderr 의 `^tier=` 로 시작하는 성공 줄로 어느 티어가 성공했는지 확인
    - `tier=1 (jina-reader)`: 이미 정제된 마크다운 — 사용 전 로그인월·페이월 미리보기·쿠키 동의 문구가 아닌 실제 기사 본문인지 확인할 것 (Jina는 대상 페이지를 그대로 렌더링하므로 페이월 미리보기도 "깔끔한 마크다운"으로 반환될 수 있음)
    - `tier=2 (raw-html)`: 원시 HTML — 본문을 추출해 마크다운으로 변환 (스크립트는 변환하지 않음). 로그인 페이지·빈 SPA 셸이 200으로 반환될 수 있으니 내용이 실제 기사인지 확인할 것
 3. **종료 코드 1** (양쪽 티어 모두 실패): `WebFetch`로 마지막 시도

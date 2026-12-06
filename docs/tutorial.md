@@ -255,9 +255,9 @@ open graphify-out/graph.html    # 브라우저에서 인터랙티브 그래프 �
    ↓
 /compile               → wiki/ 에 개념 정리
    ↓
-/ask [질문]            → output/ 에 답변 생성
-   ↓                         ↑
-   └── 새 인사이트 발견 → wiki 자동 피드백
+/ask [질문]            → output/ 에 답변 생성 (wiki/ 는 수정하지 않음)
+   ↓
+   └── 승격할 인사이트 → /review output/<파일> → 승인 뒤 wiki 반영
    ↓
 /lint [--fix]          → 품질 점검
 ```
@@ -292,7 +292,8 @@ open graphify-out/graph.html    # 브라우저에서 인터랙티브 그래프 �
 **Q. `wiki/` 파일을 직접 수정해도 되나요?**
 
 권장하지 않습니다. `wiki/`는 Claude 전용 영역입니다.
-직접 편집하면 다음 `/compile` 시 내용이 덮어쓰여질 수 있습니다.
+`/compile` 은 기존 내용을 지우지 않고 새 정보를 덧붙이므로(append) 직접 고친 내용이 덮어쓰이지는 않습니다.
+다만 직접 고친 내용은 `raw/` 에 근거가 남지 않고, 커밋할 때 pre-commit 훅이 `wiki/` 변경을 경고합니다(CI 같은 비대화형 환경에서는 커밋을 막습니다).
 수정이 필요하면 `raw/`에 수정 내용을 추가한 뒤 `/compile`을 다시 실행하세요.
 
 **Q. Obsidian으로 볼 수 있나요?**

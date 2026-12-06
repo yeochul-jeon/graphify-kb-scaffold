@@ -102,6 +102,8 @@ SYNC_ITEMS=(
   "file:scripts/auto-graphify.sh"
   # UserPromptSubmit 훅(.claude/settings.json)이 부른다 — 2026-09-16 신설.
   "file:scripts/inject-current-time.sh"
+  # .githooks/pre-commit 의 시각 근거 가드가 부른다(원장 A69, 2026-12-06). 파일이 없으면 가드는 건너뛴다.
+  "file:scripts/check-timestamps.py"
   "file:scripts/clippings-inbox.sh"
   "file:scripts/save-checkpoint.sh"
   "file:scripts/wiki-dirty-flag.sh"
