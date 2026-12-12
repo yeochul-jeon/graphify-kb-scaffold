@@ -33,7 +33,7 @@ paths:
    - 근거: JIT 경량 식별자 패턴(Anthropic) + aider repo-map 그래프 랭킹과 동형. 실측 ~158x 토큰 절감.
    - 주의: query 결과에 `output/`·`log.md`·`dev-logs/`·`.work-log/` 세션 산출물 노드가 섞일 수 있음 → wiki/raw/docs 노드 우선 채택.
 1. `graphify-out/GRAPH_DIGEST.md` (≤80줄) — query 로 좁힌 뒤 전체 지형이 필요할 때
-2. `graphify-out/GRAPH_REPORT.md` (474줄) — 드릴다운 필요 시에만
+2. `graphify-out/GRAPH_REPORT.md` — 드릴다운 필요 시에만
 3. `wiki/index.md` 태그 프리페이스 → 해당 `wiki/concepts/`
 
 ## Python 호출
@@ -65,6 +65,6 @@ scripts/graphify-py.sh scripts/build-graph-digest.py
 ## 커밋 규칙
 
 - `graphify-out/` 변경은 그래프 재빌드 결과물 → 보통 별도 커밋으로 분리
-- `graph.json` 은 2026-12-12 부터 git 추적 안 함. 대신 `graphify-out/semantic-layer.json` 을 추적하고, 빌드가 바꾸면 함께 커밋한다
+- `graph.json` 은 git 으로 추적하지 않는다. 대신 `graphify-out/semantic-layer.json` 을 추적하고, 빌드가 바꾸면 함께 커밋한다
 - `graphify update` 를 직접 돌리지 않는다 — 층 복원·대조·내보내기는 `bash scripts/graphify-build.sh` 만 한다. 멈춤·수락 절차는 `docs/guide/graphify.md` §graph.json 추적 해제와 semantic 층
 - `GRAPH_DIGEST.md` 는 build 후 재생성 스크립트 실행 결과를 함께 커밋
