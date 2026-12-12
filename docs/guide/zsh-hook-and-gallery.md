@@ -12,7 +12,7 @@
 | 갤러리 페이지 | https://claude.ai/artifact/R9nsMQcLYtdyduo1Dmwja2 | 비공개 (2026-11-18 v4 publish 때 «Anyone with the link» 확인 → 2026-11-19 사용자가 비공개로 되돌림, Artifact read 로 private 확인) |
 | 갤러리 페이지 원본 | `output/gallery-page/gallery.html` | publish 전 `python3 output/gallery-page/check_page.py` exit 0 |
 | 갤러리 db 백업 | `output/gallery-backup/{posts,comments,votes}/*.json` | git 이 이력을 맡음 |
-| 적용 원장 행 | `output/apply-ledger.md` H1~H4 | 끝난 항목 |
+| 적용 원장 행 | `output/apply-ledger.md` H1~H5 | 끝난 항목 |
 
 ## 2. zsh 함정 차단 훅
 
@@ -28,6 +28,7 @@ Claude Code 의 Bash 도구는 사용자 로그인 셸(zsh)로 명령을 돌린�
 | Z4 | `$PIPESTATUS` | zsh 에선 빈 값 | `${pipestatus[1]}` 또는 `bash -c '…'` 안에서 |
 | Z5 | alias 와 같은 이름의 함수 정의 (`g() {…}`, 사용자 alias `g=git`) | 정의 줄에서 alias 가 먼저 펼쳐져 깨짐 | `run_one` 같은 긴 이름 |
 | Z6 | 같은 명령에서 공백 든 문자열·`$(…)` 를 담은 변수로 `for x in $F` | 쪼개지지 않고 한 번만 돎 | `P=(a b); for x in "${P[@]}"` |
+| Z7 | 같은 명령에서 공백 든 따옴표 문자열을 담은 변수를 따옴표 없이 명령 이름·인자로 (`H="herdr --session x"; $H pane list`, `F="a b"; grep x $F`) | 한 단어로 넘어가 `command not found: herdr --session x`·`No such file` | `H=(herdr --session x); "${H[@]}" pane list`, `${=F}` |
 
 원천: 전역 `~/.claude/ratchet.md` 의 `[zsh,shell]` 줄들과 갤러리 07번 글 «zsh 한테 당한 거 모음». 07번 글에 대표님이 «기계적·결정론적으로 제어할 수 있나» 댓글을 달아 만들었다.
 
@@ -39,6 +40,8 @@ Claude Code 의 Bash 도구는 사용자 로그인 셸(zsh)로 명령을 돌린�
 | 11-18 | Z5 는 «짧은 이름» 이 아니라 «실제 alias 인 이름» 만 막음 | 30일 transcript 재생: 짧은 이름 기준 410건 중 실제 오류 8건 → alias 기준 9건 중 8건 |
 | 11-18 | Z6 은 같은 명령 안에서 대입한 변수만 판정 | 다른 명령에서 대입한 변수는 내용을 알 수 없음 |
 | 11-18 | 우회 장치(무시 주석 등) 두지 않음 | 패턴마다 고쳐 쓸 형태가 정해져 있음 |
+| 12-06 | Z7 은 따옴표 문자열 대입만 판정하고 `$(…)` 대입은 막지 않음. `echo`·`printf`·`print`·`[`·`test` 인자와, 원문 같은 줄에 `$(`·`` ` `` 가 있는 인자 자리는 건너뜀 | 30일 재생(고유 Bash 45,015건, 같은 자리 규칙)에서 $(…) 변수를 명령 이름·인자로 쓴 호출 107건 중 오류 흔적 2건(값이 배열 대입·경로 하나라 이 꼴이 원인으로 보이지 않음, 원인 미확인), 목록형 명령(ls·find 등) 대입 4건은 모두 `| head -1` 등 값 하나로 오류 0. 큰따옴표 안 `$(… "$V")` 는 `strip_quotes` 가 따옴표 짝을 못 가려 `"$V"` 를 따옴표 밖으로 봄(첫 초안 재생에서 이 꼴 오탐을 손 분류로 확인, 건수 미집계). **남는 빈틈**: `F=$(git ls-files); wc -l $F` 처럼 여러 줄 명령 결과를 인자로 쓰는 꼴은 훅이 막지 않는다(회귀 테스트 PASS 목록의 이 꼴은 «올바른 형태» 가 아니라 «알려진 빈틈» 이다) — 전역 ratchet 2026-11-08 «배열 P=(a b) 로 담고 "${P[@]}"» 줄이 계속 맡는다. /insights 보고서의 «파일 목록이 파일 하나로 넘어감» 사고가 이 꼴이었는지는 미확인. 원장 H5 |
+| 12-06 | Z7 은 `[[ … ]]`·`(( … ))` 안, `case $F in`, `<<< $F` 를 건너뛰고, 메시지에 «한 단어면 `"$F"`» 를 먼저 둔다 | 어드바이저 검토: 쪼개지 않는 자리라 오탐. `git commit -m $M`·`grep -E $P` 는 zsh 에서 맞게 돌지만 막힌다 — 의도를 알 수 없어 막고, `${=F}` 로 고치면 깨지므로 따옴표를 첫 해법으로 안내 |
 | 11-19 | 등록은 전역 유지, 본체만 이 저장소로 (안 B) | 30일 적중 1,126건 중 62% 가 다른 저장소(or-ars-svc 29%·devflow-mods 17% 등). 프로젝트 전용(안 A)은 그 보호를 잃고, 저장소 `.claude/settings.json` 을 고치면 `.codex/hooks.json` 미러 검사(`scripts/check-mirrors.py`)도 맞춰야 함 |
 
 ### 2-3. 측정 (30일 transcript 재생, 2026-11-18, 파일 3,823개 · Bash 호출 약 36.3k)
@@ -51,6 +54,8 @@ Claude Code 의 Bash 도구는 사용자 로그인 셸(zsh)로 명령을 돌린�
 | Z4 | 20 | 미분류 | 1 |
 | Z5 | 9 | 8 | — |
 | Z6 | 37 | 미확인 | — |
+
+12-06 재생 (Z7 추가, 파일 5,313개 · 고유 Bash 호출 44,999, `tool_use` id 중복 제외 · Z5 alias 조회 끔): Z1 510 · Z2 40 · Z3 133 · Z4 15 · Z6 14 — 추가 전 훅(HEAD)과 같은 수. **Z7 10건, 10건 모두 실제 오류**(결과에 `command not found`·`no such file or directory`·`No such file`·`ugrep: warning` 9건, 나머지 1건은 `2>/dev/null` 로 숨은 `$Q` 실패 뒤 빈 stdin 의 json Traceback). 확인된 오탐 0.
 
 지연 (`/usr/bin/time -p`, 2026-11-19): 일반 명령 0.04초, 함수 정의가 든 명령(Z5 alias 조회) `zsh -ic` 0.51초.
 
@@ -111,3 +116,4 @@ Claude Code 의 Bash 도구는 사용자 로그인 셸(zsh)로 명령을 돌린�
 | 11-18 19:28 | 검사 C6(화면 폭), 훅 Z6, 원장 H2 끝냄 | `6aa980f9` |
 | 11-19 | 훅 본체·테스트를 `~/.claude/hooks/` → `scripts/hooks/` 로 옮김, 전역 경로 변경, 이 문서 | 이 커밋 |
 | 11-19 | 갤러리 공유를 비공개로 되돌림 (사용자) | — |
+| 12-06 | 훅 Z7(명령 이름·인자 자리의 공백 문자열 변수), 회귀 테스트, 원장 H5 끝냄 | 이 커밋 |

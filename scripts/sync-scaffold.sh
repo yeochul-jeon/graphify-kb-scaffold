@@ -99,6 +99,10 @@ SYNC_ITEMS=(
   "file:scripts/check-source-drift.py"
   "file:scripts/check-title-dup.py"
   "file:scripts/graphify-build.sh"
+  # graphify-build.sh 가 층 파일(graphify-out/semantic-layer.json)이 있을 때만 부른다 — G2(2026-12-12).
+  # 층 파일이 없는 하류 저장소에서는 실행되지 않지만, 전파된 빌드 스크립트가 없는 파일을 가리키지 않게 함께 보낸다.
+  # 시험 test_semantic_layer.py 는 부르는 전파 자산이 없어 보내지 않는다(docs/guide/scaffold-sync.md 포함 기준).
+  "file:scripts/semantic-layer.py"
   "file:scripts/auto-graphify.sh"
   # UserPromptSubmit 훅(.claude/settings.json)이 부른다 — 2026-09-16 신설.
   "file:scripts/inject-current-time.sh"

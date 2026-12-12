@@ -65,4 +65,6 @@ scripts/graphify-py.sh scripts/build-graph-digest.py
 ## 커밋 규칙
 
 - `graphify-out/` 변경은 그래프 재빌드 결과물 → 보통 별도 커밋으로 분리
+- `graph.json` 은 2026-12-12 부터 git 추적 안 함. 대신 `graphify-out/semantic-layer.json` 을 추적하고, 빌드가 바꾸면 함께 커밋한다
+- `graphify update` 를 직접 돌리지 않는다 — 층 복원·대조·내보내기는 `bash scripts/graphify-build.sh` 만 한다. 멈춤·수락 절차는 `docs/guide/graphify.md` §graph.json 추적 해제와 semantic 층
 - `GRAPH_DIGEST.md` 는 build 후 재생성 스크립트 실행 결과를 함께 커밋

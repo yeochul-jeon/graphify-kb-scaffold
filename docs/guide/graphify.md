@@ -60,7 +60,8 @@ pip install graphifyy
 |---|---|
 | `graph.html` | 브라우저에서 볼 수 있는 인터랙티브 지식그래프 |
 | `GRAPH_REPORT.md` | god nodes · 커뮤니티 요약 · Knowledge Gaps (query 결과 이후 전역 지형이 필요할 때 확인) |
-| `graph.json` | 노드·엣지 전체 데이터 (GraphRAG · 외부 도구 연동) |
+| `graph.json` | 노드·엣지 전체 데이터 (GraphRAG · 외부 도구 연동). **2026-12-12 부터 git 추적 안 함** — 빌드가 만드는 로컬 파일 |
+| `semantic-layer.json` | git 추적. graph.json 가운데 `graphify update` 가 다시 만들 수 없는 부분(LLM 추출 노드·링크·hyperedge, 그 원천 문서의 AST 노드·링크). graph.json 이 없으면 `graphify-build.sh` 가 이것으로 복원 — 아래 «graph.json 추적 해제와 semantic 층» |
 | `cache/*.json` | SHA256 기반 LLM 응답 캐시 (중복 호출 방지) |
 | `transcripts/` | 영상·오디오 파일 전사(transcription) 캐시 (`[video]` extras 사용 시) |
 | `.graphify_python` | 인터프리터 경로 캐시 (`scripts/graphify-bootstrap.sh` 생성) |
@@ -97,6 +98,19 @@ cat graphify-out/GRAPH_REPORT.md
 GraphRAG, 외부 도구, 커스텀 스크립트와 연동할 때 사용합니다.
 모든 노드와 엣지의 메타데이터(파일 경로, 신뢰도, 관계 유형)가 담겨 있습니다.
 
+#### graph.json 추적 해제와 semantic 층 (2026-12-12, 원장 G2)
+
+graph.json 이 GitHub 50MiB 경고를 넘어(57MB) git 추적을 끊었습니다. 대신 `graphify-out/semantic-layer.json`(약 9MB)을 추적합니다. 경위·시험 결과: `docs/plan/plans/2026-12-12-g2-graph-json-semantic-layer.md`.
+
+- **`graphify update` 를 직접 돌리지 말고 `bash scripts/graphify-build.sh` 를 씁니다.** 빌드 스크립트만 층 복원·대조(check)·내보내기(export)를 합니다. graph.json 이 없는 체크아웃에서 `graphify update` 를 직접 돌리면 경고 없이 AST 만 있는 그래프가 생깁니다.
+- **`/graphify` 로 LLM 추출을 한 뒤에는 `bash scripts/graphify-build.sh` 를 한 번 돌려** 새 semantic 노드를 층으로 내보내고 함께 커밋합니다.
+- **새 클론·새 PC**: `bash scripts/graphify-bootstrap.sh` → `bash scripts/graphify-build.sh`. graph.json 이 없으면 층에서 복원하고 `update` 를 한 번 더 돌립니다. 이때 커뮤니티 번호가 새로 매겨져 `.graphify_labels.json` 의 이름이 허브 이름으로 바뀝니다(경고 줄이 찍힘) — 라벨 파일 변경은 커밋 전에 확인합니다.
+- **층이 밖에서 바뀌면 멈춥니다**: `.semantic_layer_sha`(ignore) 와 층 파일 해시가 다르면 빌드가 exit 1. graph.json 에만 있는 semantic 데이터가 없는지 확인한 뒤 `SEMANTIC_LAYER_RESTORE=1 bash scripts/graphify-build.sh` 로 백업(`graphify-out/<시각>-pre-layer-restore/`, 옛 층 `old-layer.json` 포함) 후 복원합니다.
+- **semantic 데이터가 빠지면 멈춥니다**: 원천 파일 이름 바꾸기·삭제 등으로 층의 레코드가 그래프에서 빠지면 빌드가 exit 1 하고 `graphify-out/.semantic_layer_loss.txt` 에 원천별 손실을 씁니다. 이름을 바꾼 파일이면 `/graphify --update` 로 새 경로를 다시 추출해야 semantic 노드가 돌아옵니다. 손실을 받아들일 때만 `SEMANTIC_LAYER_ACCEPT_LOSS=graphify-out/.semantic_layer_loss.txt bash scripts/graphify-build.sh`(목록에 든 원천의 손실만 수락).
+- **되돌리기 사본**: 빌드가 check·export 까지 성공하면 그 graph.json 을 `graphify-out/.graph.prev.json`(ignore)에 둡니다. check 가 실패하면 원인(예: 이름 바꾼 파일)을 되돌린 뒤 `cp graphify-out/.graph.prev.json graphify-out/graph.json` 하고 다시 빌드합니다. 실패한 빌드를 다시 돌려도 이 사본은 바뀌지 않습니다.
+- **worktree**: 새 worktree 에는 graph.json 이 없습니다. 2026-12-12(원장 G4)부터 빌드가 main 체크아웃의 `.graph.prev.json`(없으면 graph.json)을 이 worktree 의 층으로 대조한 뒤 자동으로 복사해 복원·라벨 초기화를 피합니다(«▶ worktree — main 체크아웃의 그래프(…)를 복사» 줄). main 그래프가 이 worktree 의 층을 담지 못하면 «복원 경로로 감» 줄과 함께 기존 복원으로 갑니다 — 그때는 라벨 파일 변경을 커밋하지 않습니다.
+- 추적 해제 이전 커밋을 checkout 하면 git 이 ignore 된 로컬 graph.json 을 그 커밋의 것으로 덮습니다. 돌아온 뒤에는 `cp graphify-out/.graph.prev.json graphify-out/graph.json` 으로 마지막으로 성공한 빌드의 graph.json 을 되살립니다 — 그대로 빌드하면 복원 경로를 타서 라벨이 지워집니다.
+
 ---
 
 ## 최초 빌드
@@ -117,6 +131,7 @@ Claude Code 세션에서:
 1. `bash scripts/graphify-bootstrap.sh` — `graphifyy` 설치 + 인터프리터 경로 저장 (Python 3.10+ 필요).
 2. `/graphify .` 실행 시 볼트 전체 파일을 스캔합니다 (시간이 다소 걸릴 수 있습니다).
 3. `graphify-out/` 디렉토리에 산출물이 생성됩니다 (아래 "출력 산출물" 참고).
+4. 이미 있는 저장소를 새로 clone 했다면 `/graphify .` 대신 `bash scripts/graphify-build.sh` — 추적 중인 `semantic-layer.json` 에서 graph.json 을 복원합니다(LLM 호출 없음).
 
 완료 후 확인:
 
