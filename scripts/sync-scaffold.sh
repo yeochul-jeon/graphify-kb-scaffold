@@ -85,6 +85,9 @@ SYNC_ITEMS=(
   # .claude/rules/raw-ingest.md §수집 이유 와 raw/_templates 가 부른다 — 2026-11-08 ⓓ 추가와 함께 전파.
   "file:scripts/check-raw-structure.py"
   "file:scripts/test_check_raw_structure.py"
+  # .claude/commands/lint.md #1 이 부른다 — 2026-12-14 신설(A118, 손으로 짠 링크 검사가 zsh 에서 깨지던 것).
+  "file:scripts/check-wikilinks.py"
+  "file:scripts/test_check_wikilinks.py"
   "file:scripts/rebuild-backlinks.py"
   "file:scripts/rebuild-cross-edges.py"
   "file:scripts/rebuild-graph-report.py"

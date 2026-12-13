@@ -49,7 +49,7 @@ B=$(git log -1 --format=%H -- 'output/lint-report-*')   # 직전 lint 보고서�
 
 | 점검 | 범위 점검 | 주간 전체 점검 |
 |---|---|---|
-| #1 깨진 링크 | 손댄 페이지의 `[[...]]` | 전체 |
+| #1 깨진 링크 | 손댄 페이지의 `[[...]]` (`check-wikilinks.py <손댄 파일…>`) | 전체 (`check-wikilinks.py`) |
 | #2 고아 파일 | 전체 | 전체 |
 | #2b island · #3 오래된 콘텐츠 · #4 중복 · #14 enum · 노드 0 md | 전체 (`lint-metrics.py`·`--check`) | 전체 |
 | #5 출처 누락 · #13 프론트매터 | 손댄 페이지 | 전체 |
@@ -95,10 +95,14 @@ B=$(git log -1 --format=%H -- 'output/lint-report-*')   # 직전 lint 보고서�
 
 ### 1. 깨진 `[[wikilink]]` 탐지
 
-- 모든 wiki 파일에서 `[[...]]` 패턴 추출 (Grep)
-- 참조 대상 파일 존재 여부 확인
+- `scripts/check-wikilinks.py` 로 잰다. `[[...]]` 를 grep·셸 반복문으로 손수 뽑지 않는다(zsh 에서 `${l#[[}` 가 `bad pattern` 으로 깨진다 — 30일 13회, 2026-12-14).
+  - 전체 점검: `python3 scripts/check-wikilinks.py` (인자 없음)
+  - 범위 점검: 위 «손댄 페이지» 명령 블록의 마지막 줄 끝에 `\` 와 다음 줄 `  | xargs -r python3 scripts/check-wikilinks.py` 를 붙여 **한 번에** 실행한다. 목록을 변수에 담아 `$P` 로 넘기지 않는다(zsh 는 쪼개지 않아 파일 하나로 넘어간다). 목록이 0줄이면 `xargs -r` 이 실행하지 않아 출력이 없다 — 위 «출력이 0줄이면» 규칙대로 «해당 없음».
+  - 결과 읽기: stdout 의 `path:line: [[대상]]` 줄이 깨진 링크다 — 보고서 §깨진 링크에 옮긴다. stderr 마지막 줄(`검사 N파일 · 링크 슬러그 … · 깨진 링크 M`)은 값 칸의 근거로 적는다. stderr 에 `오류: 파일 없음:` 이 있으면 목록이 잘못된 것이라 측정값이 아니다 — 목록 명령부터 다시 본다. (`xargs` 를 거치면 깨진 링크와 파일 없음이 둘 다 exit 1 이 되므로 종료 코드가 아니라 출력으로 가른다.)
+  - 회귀 시험: `python3 scripts/test_check_wikilinks.py`
+- 아래 규칙(과 `_meta/*` 제외·코드 스팬 가림)은 스크립트가 구현하는 정의다(`wiki/_meta/weather.md` §측정 정의 «깨진 링크» 행):
 - ⚠️ **`wiki/backlinks.md` 는 반드시 스캔에서 제외한다.** 역인덱스라 모든 링크를 한 번 더 세서 결과가 15 → **308** 로 부푼다 (2026-07-27 실측).
-- ⚠️ **`[[raw/xxx.md]]` 와 `[[output/xxx.md]]` 는 깨진 링크가 아니다.** 경로 그대로 파일 존재 여부로 판정한다 — 255개 concept 이 `## 출처` 절에서 쓰는 정상 인용 형식이며, 개념명으로 취급하면 279건이 오탐으로 잡힌다.
+- ⚠️ **`[[raw/xxx.md]]` 와 `[[output/xxx.md]]` 는 개념명이 아니다.** 경로 그대로 파일 존재 여부로 판정한다(파일이 없을 때만 깨진 링크) — 255개 concept 이 `## 출처` 절에서 쓰는 정상 인용 형식이며, 개념명으로 취급하면 279건이 오탐으로 잡힌다.
 - PLACEHOLDER 제외 집합은 `scripts/wiki_scan.py` 의 `PLACEHOLDER` 를 `import` 해 쓴다(`rebuild-backlinks.py` 도 같은 정본을 쓴다).
 - **`--fix` 시**: 수정 불가 (사람이 판단 필요), 보고서에만 표시
 

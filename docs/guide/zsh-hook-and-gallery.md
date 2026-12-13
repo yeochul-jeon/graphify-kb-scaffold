@@ -29,6 +29,9 @@ Claude Code 의 Bash 도구는 사용자 로그인 셸(zsh)로 명령을 돌린�
 | Z5 | alias 와 같은 이름의 함수 정의 (`g() {…}`, 사용자 alias `g=git`) | 정의 줄에서 alias 가 먼저 펼쳐져 깨짐 | `run_one` 같은 긴 이름 |
 | Z6 | 같은 명령에서 공백 든 문자열·`$(…)` 를 담은 변수로 `for x in $F` | 쪼개지지 않고 한 번만 돎 | `P=(a b); for x in "${P[@]}"` |
 | Z7 | 같은 명령에서 공백 든 따옴표 문자열을 담은 변수를 따옴표 없이 명령 이름·인자로 (`H="herdr --session x"; $H pane list`, `F="a b"; grep x $F`) | 한 단어로 넘어가 `command not found: herdr --session x`·`No such file` | `H=(herdr --session x); "${H[@]}" pane list`, `${=F}` |
+| Z10 | `git rev-parse` 의 `--short`·`--verify` 뒤 리비전 2개 이상 (`git rev-parse --short HEAD origin/main`) — zsh 무관, git 용법 | `fatal: Needed a single revision`, exit 128 (`2>/dev/null` 이면 조용히 빈 값) | 리비전마다 따로 부르거나 `--short` 없이 `git rev-parse HEAD origin/main` |
+
+Z8·Z9 는 훅으로 막지 않고 원인 쪽을 고쳤다(2026-12-14, 원장 A118): **Z8** `ls -t` 가 사용자 별칭 `ls=eza` 때문에 `--time <FIELD>` 로 읽혀 실패하던 것 → `~/.zshrc` 에 `[[ -n $CLAUDECODE ]] && unalias ls`(에이전트 셸에서만, 새 세션부터). **Z9** `${l#[[}` 의 `bad pattern` 은 `/lint` #1 링크 검사를 손으로 짜다 나던 것 → `scripts/check-wikilinks.py` 를 만들고 `lint.md` #1 이 부르게 함. Z10 측정(30일 재생 39,936 호출, `output/a117-a118-evidence/replay_v3.py`, 2026-12-14): 실제 실패 47 중 45 를 막음(놓친 2 는 없는 ref), 오류 문구 없이 막은 3 은 `2>/dev/null` 로 숨은 실제 실패, Z1~Z7 호출별 차이 0. 알려진 한계(30일 재생에 없던 꼴이라 일부러 안 막음): 따옴표 안 리비전(`"HEAD" "HEAD~1"`), 범위 `A..B`, 리비전 사이 리디렉션·옵션(`HEAD 2>/dev/null main`), `--git-dir=`·`-c` 전역 옵션. `git` 은 명령 자리(줄 시작·`; & | ( { `` ` ``` 뒤·`then`/`do`/`else`/`time` 뒤)에서만 본다 — 그래서 `git commit -m "… git rev-parse --short A B"`·`grep "git rev-parse …"` 처럼 글자로 적은 것은 통과한다(Codex·agy 검수 반영, 재생 수치 불변). 남는 오차단: 큰따옴표 안에서도 `;`·`&&` 뒤에 이 꼴이 오면 막힌다(`echo "x; git rev-parse --short A B"`) — 작은따옴표나 heredoc 으로 쓴다. 놓치는 꼴: `xargs git …`·`-C "따옴표 경로"`·`--short` 가 리비전 뒤에 옴. `check-wikilinks.py` 의 한계: 정본 `wiki_scan.mask_text` 를 그대로 써서 `~~~` 펜스 안 링크는 가리지 않고, 같은 줄에 닫히지 않은 `[[` 가 있으면 다음 링크와 한 덩어리가 된다(다른 검사기와 같은 동작).
 
 원천: 전역 `~/.claude/ratchet.md` 의 `[zsh,shell]` 줄들과 갤러리 07번 글 «zsh 한테 당한 거 모음». 07번 글에 대표님이 «기계적·결정론적으로 제어할 수 있나» 댓글을 달아 만들었다.
 
@@ -80,7 +83,7 @@ Claude Code 의 Bash 도구는 사용자 로그인 셸(zsh)로 명령을 돌린�
 
 | 증상 | 원인 후보 | 확인·조치 |
 |---|---|---|
-| 멀쩡한 Bash 명령이 «zsh 에서 깨지는 형태» 로 막힘 | 오탐 (Z2·Z4·Z6 에서 확인됨) | 메시지의 [Zn] 확인. 오탐이면 `scripts/hooks/test_block_zsh_pitfalls.py` PASS 목록에 그 명령을 넣고 정규식 수정 → 테스트 통과 확인 |
+| 멀쩡한 Bash 명령이 «zsh·명령 용법에서 깨지는 형태» 로 막힘 | 오탐 (Z2·Z4·Z6 에서 확인됨) | 메시지의 [Zn] 확인. 오탐이면 `scripts/hooks/test_block_zsh_pitfalls.py` PASS 목록에 그 명령을 넣고 정규식 수정 → 테스트 통과 확인 |
 | Bash 마다 «hook error … No such file» 류 오류, 막히지는 않음 | graphify-kb 경로가 바뀌거나 지워짐. exit 2 가 아닌 오류는 Claude Code 가 막지 않으므로 **보호가 꺼진 상태** | `~/.claude/settings.json` 의 `block-zsh-pitfalls.py` 경로를 새 위치로 고침 |
 | 함수 정의가 든 명령이 느림 | Z5 가 `zsh -ic` 로 `.zshrc` 전체를 읽음 (0.51초, 상한 5초) | `.zshrc` 가 무거워졌는지 확인 |
 | `~/.oh-my-zsh/cache/completions` 수정 시각이 바뀜 | Z5 의 `zsh -ic` (새 터미널 탭과 같은 동작) | 정상. 훅이 쓰는 파일은 이것뿐 (`find ~ -maxdepth 3 -newer`, 2026-11-19) |
@@ -117,3 +120,4 @@ Claude Code 의 Bash 도구는 사용자 로그인 셸(zsh)로 명령을 돌린�
 | 11-19 | 훅 본체·테스트를 `~/.claude/hooks/` → `scripts/hooks/` 로 옮김, 전역 경로 변경, 이 문서 | 이 커밋 |
 | 11-19 | 갤러리 공유를 비공개로 되돌림 (사용자) | — |
 | 12-06 | 훅 Z7(명령 이름·인자 자리의 공백 문자열 변수), 회귀 테스트, 원장 H5 끝냄 | 이 커밋 |
+| 12-14 | 훅 Z10(`rev-parse --short` 리비전 여럿), 차단 머리말 «zsh·명령 용법에서», Z8 은 `~/.zshrc` 별칭 해제·Z9 는 `check-wikilinks.py` 로 원인 수정, 원장 A118 끝냄 | 이 커밋 |
