@@ -33,6 +33,8 @@ PLACEHOLDER = wiki_scan.PLACEHOLDER   # 정본은 wiki_scan (원장 #24)
 
 W = re.compile(r"\[\[([^\]]+)\]\]")
 W_LINE = re.compile(r"^-\s*\[\[([^\]]+)\]\]\s*(.*)$")
+# 관련 개념 줄: 줄머리에 이어진 링크들(1개 이상) + 주석. 주석 안의 링크는 대상이 아니다 (원장 #101)
+REL_LINE = re.compile(r"^\s*-\s*(\[\[[^\]]+\]\](?:\s*[·,/+&]\s*\[\[[^\]]+\]\])*).*$")
 # 코드 스팬·펜스 마스킹의 정본은 `wiki_scan` 이다 (원장 #24·#43).
 # `_meta/` 작성 규약이 "링크 문법은 백틱으로 감쌀 것" 을 요구하는데(weather.md §메타 파일
 # 작성 주의), 벗기지 않으면 그 규약이 무력해져 백틱 안 예시가 실제 링크로 집계된다.
@@ -64,21 +66,24 @@ def main():
     src_ann = {}            # (source, target) -> annotation text (no parens)
     for src, f in slug_map.items():
         txt = read_scan(f)                        # 코드 스팬 제거 후 스캔
+        raw = read(f)                             # 주석 문자열용 — 마스킹은 글자 위치를 보존한다 (원장 #100)
         for m in W.finditer(txt):
             t = m.group(1).split("|")[0].split("#")[0].strip()
             if t in slug_map and t != src and t not in PLACEHOLDER:
                 inbound.setdefault(t, set()).add(src)
         sec = re.search(r"##\s*관련 개념\s*\n(.*?)(?:\n##\s|\Z)", txt, re.S)
         if sec:
-            for ln in sec.group(1).splitlines():
-                mm = W_LINE.match(ln.strip())
-                if not mm:
-                    continue
-                t = mm.group(1).split("|")[0].split("#")[0].strip()
-                rest = mm.group(2).strip()
-                rest = re.sub(r"^[—\-–]\s*", "", rest).strip()
-                if t in slug_map and t != src:
-                    src_ann[(src, t)] = rest
+            pos = sec.start(1)
+            for ln in sec.group(1).splitlines(keepends=True):
+                mm = REL_LINE.match(ln.rstrip("\n"))
+                if mm:
+                    rest = raw[pos + mm.end(1):pos + mm.end()].strip()
+                    rest = re.sub(r"^[—\-–]\s*", "", rest).strip()
+                    for lm in W.finditer(mm.group(1)):
+                        t = lm.group(1).split("|")[0].split("#")[0].strip()
+                        if t in slug_map and t != src:
+                            src_ann[(src, t)] = rest
+                pos += len(ln)
 
     # 2) carry-over annotations from existing backlinks.md: (target, source) -> "(...)" suffix verbatim
     carry = {}
