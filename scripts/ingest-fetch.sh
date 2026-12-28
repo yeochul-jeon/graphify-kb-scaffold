@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 범용 URL 콘텐츠 수집 래퍼 (Jina Reader 1차 → raw HTML 폴백).
+# 범용 URL 콘텐츠 수집 래퍼 (Substack 글은 공식 API 먼저 → Jina Reader 1차 → raw HTML 폴백).
 # WebFetch는 (1) SPA/JS 렌더 페이지에서 빈 셸만 반환하고 (2) 결과를 소형 모델로
 # 요약해버려 아카이브용 원문 보존이 불가 — 이 스크립트가 두 문제를 모두 해결한다.
 set -euo pipefail
@@ -11,6 +11,34 @@ TMP=$(mktemp)
 trap 'rm -f "$TMP"' EXIT
 
 UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+
+# --- Tier 0: Substack 글 (*.substack.com/p/<slug>) — 공개 API 의 body_html 을 마크다운으로 변환 ---
+# jina 는 Substack 글에서 exit 0 이어도 H2·H3 소제목을 빠뜨린다(3회, 2026-11-06). API 는 구독자 전용 글도 200 으로
+# 잘린 본문을 주므로 본문 단어 수를 wordcount 와 견줘 truncated 를 알린다. 변환에는 uv 가 필요하다.
+if [[ "$URL" =~ ^https?://([A-Za-z0-9-]+\.substack\.com)/p/([A-Za-z0-9_-]+)/?([?#].*)?$ ]]; then
+  API="https://${BASH_REMATCH[1]}/api/v1/posts/${BASH_REMATCH[2]}"
+  CODE=$(curl -sL --max-time 30 -A "$UA" -o "$TMP" -w '%{http_code}' "$API" 2>/dev/null || echo "000")
+  if [ "$CODE" = "200" ] && uv run -q --with markdownify python3 -I - "$TMP" <<'PY'
+import json, re, sys
+from markdownify import markdownify
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+html = d.get("body_html") or ""
+if not html:
+    sys.exit("tier0: body_html 없음 (audience=%s)" % d.get("audience"))
+words, total = len(re.sub(r"<[^>]+>", " ", html).split()), d.get("wordcount") or 0
+print("Title: %s\nSubtitle: %s\nPublished: %s\nURL Source: %s\n\nMarkdown Content:\n%s" % (
+    d.get("title"), d.get("subtitle") or "", d.get("post_date"), d.get("canonical_url"),
+    markdownify(html, heading_style="ATX", bullets="-").strip()))
+print("tier=0 (substack-api) audience=%s words=%d wordcount=%d truncated=%s images=%d" % (
+    d.get("audience"), words, total, "yes" if words < total * 0.8 else "no", html.count("<img")), file=sys.stderr)
+if "<img" in html:
+    print("그림은 본문의 substackcdn.com 주소 그대로 받는다 — 안에 든 S3 주소는 연결이 끊긴다(26/26 실패, 2026-12-28)", file=sys.stderr)
+PY
+  then
+    exit 0
+  fi
+  echo "tier0 실패 (substack-api http=${CODE}) — tier1(jina)로 폴백" >&2
+fi
 
 # --- Tier 1: Jina AI Reader (헤드리스 렌더링 + Markdown 변환, SPA/JS 대응, API 키 불필요) ---
 # jina 는 대상 사이트가 403·405·520·CAPTCHA 여도 http 200 으로 오류 페이지를 주므로, 상태코드 외에 머리의 Warning 줄을 본다. 길이는 빈 응답 방지용 보조 체크만.
